@@ -1,0 +1,33 @@
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.log
+*.tmp
+*.swp
+
+# Editor directories and files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Node (future: if a build step is added)
+node_modules/
+package-lock.json
+
+# Build output (future: if bundling is added)
+dist/
+build/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Internal documents — do not publish
+PUBLISHING.md

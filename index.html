@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CurateChain — Preprint PRC Lifecycle Tracker</title>
+<style>
+  :root { color-scheme: light;
+    --paper: #faf8f2;
+    --ink: #1a1814;
+    --ink-muted: #6b6358;
+    --border: #d4cdbc;
+    --border-light: #e8e2d2;
+    --accent: #b85c38;
+    --accent-glow: #fdf2e9;
+    --status-preprint: #8b7e6a;
+    --status-review: #c77d1f;
+    --status-curation: #2d7d46;
+    --status-complete: #1a1814;
+    --stamp: #c44d34;
+    --card-bg: #ffffff;
+    --shadow: 0 1px 2px rgba(26,24,20,0.04), 0 4px 12px rgba(26,24,20,0.03);
+    --shadow-lg: 0 2px 4px rgba(26,24,20,0.05), 0 12px 32px rgba(26,24,20,0.06);
+    --font-display: 'Georgia', 'Times New Roman', serif;
+    --font-mono: 'SF Mono', 'Cascadia Code', 'JetBrains Mono', monospace;
+    --font-sans: 'Charter', 'Georgia', serif;
+    --radius: 4px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.6;
+    min-height: 100vh;
+    background-image:
+      linear-gradient(rgba(212,205,188,0.15) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(212,205,188,0.15) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* --- Header --- */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    background: var(--card-bg);
+  }
+  .header-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .wordmark {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: -0.3px;
+    color: var(--ink);
+  }
+  .wordmark span {
+    color: var(--accent);
+    font-style: italic;
+  }
+  .header-tagline {
+    font-size: 12px;
+    color: var(--ink-muted);
+    font-style: italic;
+    margin-top: -2px;
+  }
+
+  /* --- Layout --- */
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 32px;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 32px;
+  }
+
+  /* --- Lookup --- */
+  .lookup-section {
+    grid-column: 1 / -1;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    box-shadow: var(--shadow);
+  }
+  .lookup-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--ink-muted);
+    margin-bottom: 10px;
+    font-family: var(--font-mono);
+  }
+  .lookup-row {
+    display: flex;
+    gap: 10px;
+  }
+  .lookup-input {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    background: var(--paper);
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .lookup-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  .lookup-input.input-error {
+    border-color: var(--stamp);
+    box-shadow: 0 0 0 3px rgba(196,77,52,0.12);
+    animation: shake 0.3s ease-in-out;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  .lookup-input::placeholder { color: var(--border); font-style: italic; }
+  .lookup-btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: var(--radius);
+    padding: 12px 24px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .lookup-btn:hover { background: var(--accent); }
+  .lookup-btn:active { transform: scale(0.97); }
+  .demo-hint {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-top: 10px;
+    font-style: italic;
+  }
+  .demo-hint a {
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+    text-underline-offset: 2px;
+    transition: color 0.15s;
+  }
+  .demo-hint a:hover { color: var(--stamp); }
+
+  /* --- Main Panel --- */
+  .main-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* --- Paper Header Card --- */
+  .paper-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .paper-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px;
+    height: 100%;
+    background: var(--accent);
+  }
+  .paper-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    line-height: 1.3;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .paper-authors {
+    font-size: 13px;
+    color: var(--ink-muted);
+    margin-bottom: 10px;
+  }
+  .paper-doi {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--accent-glow);
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 3px;
+  }
+
+  /* --- Timeline --- */
+  .timeline-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    box-shadow: var(--shadow);
+  }
+  .timeline-card h3 {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--ink-muted);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .tl-item {
+    display: flex;
+    gap: 16px;
+    padding: 14px 0;
+    position: relative;
+  }
+  .tl-item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 32px;
+    bottom: -14px;
+    width: 1px;
+    background: var(--border-light);
+  }
+  .tl-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 3px;
+    border: 2px solid var(--card-bg);
+    box-shadow: 0 0 0 2px var(--border);
+    position: relative;
+    z-index: 1;
+  }
+  .tl-dot.preprint { background: var(--status-preprint); box-shadow: 0 0 0 2px var(--border); }
+  .tl-dot.review { background: var(--status-review); box-shadow: 0 0 0 2px var(--border); }
+  .tl-dot.curation { background: var(--status-curation); box-shadow: 0 0 0 2px var(--border); }
+  .tl-dot.complete { background: var(--status-complete); box-shadow: 0 0 0 2px var(--border); }
+  .tl-dot.pending { background: var(--paper); box-shadow: 0 0 0 2px var(--border); }
+  .tl-dot.pending::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: var(--border);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+  .tl-body { flex: 1; min-width: 0; }
+  .tl-date {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-bottom: 2px;
+  }
+  .tl-event {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+    margin-bottom: 1px;
+  }
+  .tl-source {
+    font-size: 11px;
+    color: var(--accent);
+    font-style: italic;
+  }
+  .tl-link {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-muted);
+    text-decoration: none;
+    display: inline-block;
+    margin-top: 3px;
+    border-bottom: 1px dotted var(--border);
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .tl-link:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* --- Sidebar --- */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    position: sticky;
+    top: 32px;
+    align-self: start;
+  }
+
+  /* --- Status Card --- */
+  .status-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .status-stamp {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 6px 16px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    margin-bottom: 12px;
+    transform: rotate(-1deg);
+  }
+  .status-stamp.active { color: var(--status-review); border-color: var(--status-review); }
+  .status-stamp.complete { color: var(--status-complete); border-color: var(--status-complete); }
+  .status-stamp.curation { color: var(--status-curation); border-color: var(--status-curation); }
+  .status-message {
+    font-size: 13px;
+    color: var(--ink-muted);
+    font-style: italic;
+    line-height: 1.5;
+  }
+
+  /* --- Share Card --- */
+  .share-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    box-shadow: var(--shadow);
+  }
+  .share-card h4 {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--ink-muted);
+    margin-bottom: 12px;
+  }
+  .share-url {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .share-url input {
+    flex: 1;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    background: var(--paper);
+    color: var(--ink);
+    outline: none;
+  }
+  .share-url button {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: var(--radius);
+    padding: 8px 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .share-url button:hover { background: var(--accent); }
+  .share-note {
+    font-size: 11px;
+    color: var(--ink-muted);
+    font-style: italic;
+  }
+
+  /* --- Services Card --- */
+  .services-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    box-shadow: var(--shadow);
+  }
+  .services-card h4 {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--ink-muted);
+    margin-bottom: 12px;
+  }
+  .service-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-light);
+    font-size: 12px;
+  }
+  .service-row:last-child { border-bottom: none; }
+  .service-name { color: var(--ink); }
+  .service-badge {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 2px 8px;
+    border-radius: 2px;
+  }
+  .service-badge.connected { background: #e8f5e9; color: var(--status-curation); }
+  .service-badge.pending { background: var(--accent-glow); color: var(--accent); }
+
+  /* --- Empty State --- */
+  .empty-state {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 80px 20px;
+  }
+  .empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+  .empty-title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    color: var(--ink-muted);
+    margin-bottom: 8px;
+    font-style: italic;
+  }
+  .empty-desc {
+    font-size: 14px;
+    color: var(--ink-muted);
+    max-width: 400px;
+    margin: 0 auto;
+  }
+
+  /* --- Footer --- */
+  .footer {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 20px;
+    font-size: 11px;
+    color: var(--ink-muted);
+    font-style: italic;
+    border-top: 1px solid var(--border-light);
+    margin-top: 20px;
+  }
+
+  /* --- Responsive --- */
+  @media (max-width: 768px) {
+    .app { grid-template-columns: 1fr; padding: 16px; }
+    .header-inner { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .lookup-row { flex-direction: column; }
+    .sidebar { position: static; }
+  }
+
+  /* --- Copied Toast --- */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 24px;
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <div class="wordmark">Curate<span>Chain</span></div>
+      <div class="header-tagline">Preprint provenance, tracked.</div>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <!-- Lookup -->
+  <div class="lookup-section">
+    <div class="lookup-label">Enter a Preprint DOI</div>
+    <div class="lookup-row">
+      <input type="text" class="lookup-input" id="doiInput" placeholder="10.48550/arxiv.2606.12345 (demo DOI)" autofocus>
+      <button class="lookup-btn" id="lookupBtn">Track</button>
+    </div>
+    <div class="demo-hint">
+      Try a demo: <a data-doi="10.48550/arxiv.2606.12345">arXiv genetics preprint</a> &middot;
+      <a data-doi="10.1101/2026.03.15.584921">bioRxiv cell biology</a> &middot;
+      <a data-doi="10.31219/osf.io/abcd1">OSF pre-registration</a>
+    </div>
+  </div>
+
+  <!-- Results area (populated by JS) -->
+  <div id="results" style="grid-column: 1 / -1; display: contents;"></div>
+
+  <!-- Footer -->
+  <div class="footer">
+    Powered by <strong>COAR Notify</strong> + <strong>DocMaps</strong> &middot; CurateChain v0.1
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─── Mock Data ─── */
+const PAPERS = {
+  '10.48550/arxiv.2606.12345': {
+    title: 'Population Genetic Signatures of Recent Positive Selection in Southeast Asian Populations',
+    authors: 'Tan, L., Wiryawan, B., Chen, M., & Somsak, P.',
+    domain: 'Genetics',
+    timeline: [
+      { date: '2026-06-12', event: 'Preprint v1 posted', source: 'arXiv', type: 'preprint',
+        link: 'https://arxiv.org/abs/2606.12345v1' },
+      { date: '2026-06-14', event: 'Review requested via COAR Notify', source: 'PCI Evolutionary Biology', type: 'review',
+        note: 'Request ID: req-pci-2026-08421' },
+      { date: '2026-06-18', event: 'Review #1 submitted', source: 'PCI Evolutionary Biology', type: 'review',
+        link: 'https://doi.org/10.24072/pci.review.2026.08421.1', reviewer: 'Dr. Amelia Kartika' },
+      { date: '2026-06-19', event: 'Preprint v2 posted (minor revisions)', source: 'arXiv', type: 'preprint',
+        link: 'https://arxiv.org/abs/2606.12345v2' },
+      { date: '2026-06-21', event: 'Review #2 in progress', source: 'PREreview', type: 'review',
+        reviewer: 'Anonymous, ECR', pending: true },
+      { date: null, event: 'Curation / Endorsement', source: 'Pending', type: 'curation',
+        note: 'Awaiting second review completion', pending: true }
+    ],
+    status: { label: 'Under Review', class: 'active',
+      message: 'One review received, one in progress via PREreview. Curation pending completion of second review.' },
+    services: [
+      { name: 'arXiv', status: 'connected' },
+      { name: 'PCI Evol. Biology', status: 'connected' },
+      { name: 'PREreview', status: 'connected' },
+      { name: 'Episciences', status: 'pending' }
+    ]
+  },
+  '10.1101/2026.03.15.584921': {
+    title: 'Spatial Transcriptomics Reveals Novel Cell-Type Interactions in the Tumor Microenvironment',
+    authors: 'Ramirez, J., Okafor, N., Zhang, W., & Patel, S.',
+    domain: 'Cell Biology',
+    timeline: [
+      { date: '2026-03-15', event: 'Preprint v1 posted', source: 'bioRxiv', type: 'preprint',
+        link: 'https://www.biorxiv.org/content/10.1101/2026.03.15.584921v1' },
+      { date: '2026-03-17', event: 'Review requested via COAR Notify', source: 'Review Commons', type: 'review' },
+      { date: '2026-03-24', event: 'Review #1 submitted', source: 'Review Commons', type: 'review',
+        link: 'https://doi.org/10.15252/rc.2026.584921.r1', reviewer: 'Dr. Kenji Tanaka' },
+      { date: '2026-03-28', event: 'Review #2 submitted', source: 'Review Commons', type: 'review',
+        link: 'https://doi.org/10.15252/rc.2026.584921.r2', reviewer: 'Dr. Sarah Lindqvist' },
+      { date: '2026-04-05', event: 'Author response posted', source: 'bioRxiv', type: 'preprint',
+        link: 'https://www.biorxiv.org/content/10.1101/2026.03.15.584921v2' },
+      { date: '2026-04-15', event: 'Endorsed by eLife', source: 'eLife (Reviewed Preprint)', type: 'curation',
+        link: 'https://doi.org/10.7554/eLife.584921',
+        note: 'eLife Assessment: Solid — Findings are compelling with minor limitations' },
+      { date: '2026-04-20', event: 'Curated version published', source: 'eLife', type: 'complete',
+        link: 'https://elifesciences.org/reviewed-preprints/584921' }
+    ],
+    status: { label: 'Curated & Complete', class: 'complete',
+      message: 'This preprint has completed the full PRC lifecycle: posted, reviewed, endorsed, and curated by eLife.' },
+    services: [
+      { name: 'bioRxiv', status: 'connected' },
+      { name: 'Review Commons', status: 'connected' },
+      { name: 'eLife', status: 'connected' },
+      { name: 'Europe PMC', status: 'connected' }
+    ]
+  },
+  '10.31219/osf.io/abcd1': {
+    title: 'Registered Report: The Effect of Digital Mindfulness Interventions on Adolescent Attention Spans',
+    authors: 'Johnson, A., Martinez, C., & Lee, H.',
+    domain: 'Psychology',
+    timeline: [
+      { date: '2026-06-01', event: 'Preprint v1 posted (Stage 1 RR)', source: 'OSF Preprints', type: 'preprint',
+        link: 'https://osf.io/preprints/abcd1v1' },
+      { date: '2026-06-03', event: 'Review requested via COAR Notify', source: 'PCI Registered Reports', type: 'review' },
+      { date: '2026-06-10', event: 'Review #1 submitted', source: 'PCI Registered Reports', type: 'review',
+        link: 'https://doi.org/10.24072/pci.rr.2026.abcd1.1', reviewer: 'Dr. Rebecca Winters' },
+      { date: null, event: 'Review #2', source: 'PCI Registered Reports', type: 'review',
+        note: 'Reviewer invited — response pending', pending: true },
+      { date: null, event: 'In-Principle Acceptance (IPA)', source: 'Pending', type: 'curation',
+        note: 'Requires second review', pending: true },
+      { date: null, event: 'Data collection & Stage 2', source: 'Future', type: 'complete',
+        note: 'To begin after IPA', pending: true }
+    ],
+    status: { label: 'Under Review', class: 'active',
+      message: 'Stage 1 Registered Report. One review received, awaiting second reviewer response.' },
+    services: [
+      { name: 'OSF Preprints', status: 'connected' },
+      { name: 'PCI Registered Reports', status: 'connected' },
+      { name: 'Kotahi', status: 'pending' }
+    ]
+  }
+};
+
+/* ─── Rendering ─── */
+function formatDate(iso) {
+  if (!iso) return 'Pending';
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function renderTimelineItem(item) {
+  const dotClass = item.pending ? 'pending' : item.type;
+  const dateStr = item.pending ? (item.date ? formatDate(item.date) : 'Pending') : formatDate(item.date);
+  return `
+    <div class="tl-item">
+      <div class="tl-dot ${dotClass}"></div>
+      <div class="tl-body">
+        <div class="tl-date">${dateStr}</div>
+        <div class="tl-event">${item.event}</div>
+        <div class="tl-source">${item.source}${item.reviewer ? ' &middot; ' + item.reviewer : ''}${item.note ? ' &middot; ' + item.note : ''}</div>
+        ${item.link ? `<a href="${item.link}" class="tl-link" target="_blank" rel="noopener">View source &rarr;</a>` : ''}
+      </div>
+    </div>`;
+}
+
+function render(paperKey) {
+  const paper = PAPERS[paperKey];
+  if (!paper) {
+    document.getElementById('results').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">&#128269;</div>
+        <div class="empty-title">No demo data for that DOI</div>
+        <div class="empty-desc">CurateChain currently ships with three demo papers. Try clicking one of the example links above — they show different PRC pipeline states.</div>
+      </div>`;
+    return;
+  }
+
+  const resolvedCount = paper.timeline.filter(t => t.date && !t.pending).length;
+  const totalCount = paper.timeline.length;
+  const pendingCount = totalCount - resolvedCount;
+  const stampClass = paper.status.class;
+
+  document.getElementById('results').innerHTML = `
+    <div class="main-panel">
+      <div class="paper-card">
+        <div class="paper-title">${paper.title}</div>
+        <div class="paper-authors">${paper.authors} &middot; ${paper.domain}</div>
+        <div class="paper-doi">${paperKey}</div>
+      </div>
+      <div class="timeline-card">
+        <h3>Publication Provenance &mdash; ${resolvedCount}/${totalCount} stages complete${pendingCount ? ' &middot; ' + pendingCount + ' pending' : ''}</h3>
+        ${paper.timeline.map(renderTimelineItem).join('')}
+      </div>
+    </div>
+    <div class="sidebar">
+      <div class="status-card">
+        <div class="status-stamp ${stampClass}">${paper.status.label}</div>
+        <div class="status-message">${paper.status.message}</div>
+      </div>
+      <div class="share-card">
+        <h4>Share Status Page</h4>
+        <div class="share-url">
+          <input type="text" id="shareUrlInput" value="https://curatechain.app/p/${encodeURIComponent(paperKey)}" readonly>
+          <button id="copyBtn">Copy</button>
+        </div>
+        <div class="share-note">Send this link to co-authors, PIs, or funders</div>
+      </div>
+      <div class="services-card">
+        <h4>Connected Services</h4>
+        ${paper.services.map(s => `
+          <div class="service-row">
+            <span class="service-name">${s.name}</span>
+            <span class="service-badge ${s.status}">${s.status === 'connected' ? '&#10003; Connected' : 'Pending'}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+}
+
+/* ─── Events ─── */
+document.getElementById('lookupBtn').addEventListener('click', () => {
+  const input = document.getElementById('doiInput');
+  const doi = input.value.trim();
+  if (doi) {
+    input.classList.remove('input-error');
+    render(doi);
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    input.classList.add('input-error');
+    input.focus();
+  }
+});
+
+document.getElementById('doiInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    document.getElementById('lookupBtn').click();
+  }
+});
+
+document.querySelectorAll('[data-doi]').forEach(link => {
+  link.addEventListener('click', () => {
+    const doi = link.dataset.doi;
+    document.getElementById('doiInput').value = doi;
+    document.getElementById('doiInput').classList.remove('input-error');
+    render(doi);
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+// Copy-to-clipboard with fallback
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'copyBtn') {
+    const input = document.getElementById('shareUrlInput');
+    input.select();
+    const text = input.value;
+    const toast = document.getElementById('toast');
+    const showToast = (msg) => {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => showToast('Copied to clipboard'),
+        () => {
+          // Fallback for file:// or denied permissions
+          try {
+            document.execCommand('copy');
+            showToast('Copied to clipboard');
+          } catch (e2) {
+            showToast('Could not copy — select and copy manually');
+          }
+        }
+      );
+    } else {
+      try {
+        document.execCommand('copy');
+        showToast('Copied to clipboard');
+      } catch (e2) {
+        showToast('Could not copy — select and copy manually');
+      }
+    }
+  }
+});
+</script>
+
+</body>
+</html>
